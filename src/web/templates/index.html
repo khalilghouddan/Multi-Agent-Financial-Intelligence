@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinSight AI | Premium Financial Analytics</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Embedding key styles critical for layout if CSS fails to load */
+        body {
+            font-family: 'Outfit', sans-serif;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="glass-container fade-in">
+        <header>
+            <div class="logo">FinSight <span class="accent">AI</span></div>
+            <p class="subtitle">Next-Gen Multi-Agent Financial Intelligence</p>
+        </header>
+
+        {% if error %}
+        <div class="alert error">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form action="/analyze" method="POST" class="analysis-form">
+            <div class="form-group">
+                <label for="index">Market Index (Optional)</label>
+                <input type="text" id="index" name="index" placeholder="e.g., S&P 500, NASDAQ">
+            </div>
+
+            <div class="form-group">
+                <label for="company">Company Symbol (Optional)</label>
+                <input type="text" id="company" name="company" placeholder="e.g., AAPL, TSLA">
+            </div>
+
+            <div class="form-group">
+                <label for="timeframe">Timeframe <span class="required">*</span></label>
+                <select id="timeframe" name="timeframe" required>
+                    <option value="" disabled selected>Select Horizon</option>
+                    <option value="short">Short Term (Days-Weeks)</option>
+                    <option value="medium">Medium Term (Months)</option>
+                    <option value="long">Long Term (Years)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="comment">Investment Strategy / Risk Note</label>
+                <textarea id="comment" name="comment" rows="3"
+                    placeholder="e.g., I prefer low risk, steady growth..."></textarea>
+            </div>
+
+            <button type="submit" class="btn-primary">
+                Run Analysis <span class="icon">➜</span>
+            </button>
+        </form>
+    </div>
+
+    <div class="background-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+</body>
+
+</html>
