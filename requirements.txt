@@ -2,7 +2,6 @@ ollama
 requests
 python-dotenv
 flask
-google-generativeai
 yfinance
 pandas
 textblob

@@ -1,52 +1,36 @@
-from typing import Dict, Any
 from src.adk.agent import Agent
 from src.tools.market_api import MarketDataTool, MarketHistoryTool
 from src.tools.news_tool import NewsTool
 
-class AgentMarketData(Agent):
-    def __init__(self):
-        super().__init__(
-            name="AgentMarketData",
-            role="Fetch market data and news for requested assets.",
-            tools=[MarketDataTool(), MarketHistoryTool(), NewsTool()]
-        )
+def fetch_data(agent, inputs):
+    agent.log("Fetching market data...")
+    market_data = {}
+    
+    # Decide which symbols to fetch
+    symbols = []
+    if inputs.get("index"):
+        symbols.append("^GSPC" if "s&p" in inputs["index"].lower() else inputs["index"])
+    if inputs.get("company"):
+        symbols.append(inputs["company"])
+            
+    # Use tools
+    for symbol in symbols:
+        # 1. Market Data
+        md_tool = agent.tools[0]
+        data = md_tool.execute(symbol)
+        market_data[symbol] = data
+        
+        # 2. News
+        news_tool = agent.tools[2] 
+        news = news_tool.execute(symbol)
+        market_data[f"{symbol}_news"] = news
+        
+    return {"market_data": market_data, "news_data": news} # Keep simple structure for now
 
-    def process(self, inputs: Dict[str, Any]) -> Dict[str, Any]:
-        self.log("Fetching market data...")
-        market_data = {}
-        
-        # Decide which symbols to fetch
-        symbols = []
-        if inputs.get("index"):
-            idx = inputs["index"]
-            if "S&P 500" in idx: symbols.append("^GSPC")
-            elif "NASDAQ" in idx: symbols.append("^IXIC")
-            elif "CAC 40" in idx: symbols.append("^FCHI")
-            else: symbols.append(idx)
-            
-        if inputs.get("company"):
-            symbols.append(inputs["company"])
-            
-        data_tool = self.tools[0]
-        news_tool = self.tools[2]
-        
-        fetched_data = []
-        fetched_news = []
-        
-        for sym in symbols:
-            self.log(f"Fetching data for {sym}")
-            result = data_tool.execute(sym)
-            if not result.get("error"):
-                fetched_data.append(result)
-            
-            # Fetch news
-            self.log(f"Fetching news for {sym}")
-            news = news_tool.execute(query=sym) # Use symbol or company name
-            fetched_news.append({"symbol": sym, "articles": news})
-
-        # Fetch general financial news if no specific company/index
-        if not symbols:
-             news = news_tool.execute(query="Finance")
-             fetched_news.append({"symbol": "General", "articles": news})
-                
-        return {"market_data": fetched_data, "news_data": fetched_news}
+market_data_agent = Agent(
+    model="qwen2.5:0.5b",
+    name="AgentMarketData",
+    description="Fetch market data and news.",
+    process_fn=fetch_data,
+    tools=[MarketDataTool(), MarketHistoryTool(), NewsTool()]
+)

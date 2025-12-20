@@ -1,5 +1,8 @@
 {
     "default_user": {
         "risk_profile": "Medium"
+    },
+    "test_user": {
+        "risk_profile": "Medium"
     }
 }

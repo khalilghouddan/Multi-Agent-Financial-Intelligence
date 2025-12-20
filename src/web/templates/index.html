@@ -8,9 +8,117 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
-        /* Embedding key styles critical for layout if CSS fails to load */
         body {
             font-family: 'Outfit', sans-serif;
+        }
+
+        /* Progress Modal Styles */
+        .progress-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .progress-modal.active {
+            display: flex;
+        }
+
+        .progress-content {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            width: 90%;
+            backdrop-filter: blur(20px);
+        }
+
+        .progress-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .progress-header h2 {
+            color: #fff;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .progress-bar-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            height: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .agent-status {
+            color: #fff;
+            font-size: 16px;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            border-left: 3px solid #667eea;
+        }
+
+        .time-estimate {
+            color: #aaa;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .agent-log {
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            font-size: 13px;
+            color: #ccc;
+        }
+
+        .agent-log-entry {
+            margin-bottom: 8px;
+            padding: 5px;
+            border-left: 2px solid #667eea;
+            padding-left: 10px;
+        }
+
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
         }
     </style>
 </head>
@@ -28,7 +136,7 @@
         </div>
         {% endif %}
 
-        <form action="/analyze" method="POST" class="analysis-form">
+        <form action="/analyze" method="POST" class="analysis-form" id="analysisForm">
             <div class="form-group">
                 <label for="index">Market Index (Optional)</label>
                 <input type="text" id="index" name="index" placeholder="e.g., S&P 500, NASDAQ">
@@ -61,11 +169,95 @@
         </form>
     </div>
 
+    <!-- Progress Modal -->
+    <div class="progress-modal" id="progressModal">
+        <div class="progress-content">
+            <div class="progress-header">
+                <div class="spinner"></div>
+                <h2>Analyzing...</h2>
+            </div>
+
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+
+            <div class="agent-status" id="agentStatus">
+                Initializing agents...
+            </div>
+
+            <div class="time-estimate" id="timeEstimate">
+                Estimated time remaining: calculating...
+            </div>
+
+            <div class="agent-log" id="agentLog"></div>
+        </div>
+    </div>
+
     <div class="background-blobs">
         <div class="blob blob-1"></div>
         <div class="blob blob-2"></div>
         <div class="blob blob-3"></div>
     </div>
+
+    <script>
+        const form = document.getElementById('analysisForm');
+        const modal = document.getElementById('progressModal');
+        const progressBar = document.getElementById('progressBar');
+        const agentStatus = document.getElementById('agentStatus');
+        const timeEstimate = document.getElementById('timeEstimate');
+        const agentLog = document.getElementById('agentLog');
+
+        form.addEventListener('submit', function (e) {
+            // Don't prevent default - let form submit normally
+            // Just show the modal
+            modal.classList.add('active');
+            agentLog.innerHTML = '';
+            progressBar.style.width = '0%';
+
+            // Connect to SSE for progress updates
+            const eventSource = new EventSource('/progress');
+
+            eventSource.onmessage = function (event) {
+                const data = JSON.parse(event.data);
+
+                if (data.type === 'heartbeat') {
+                    return;
+                }
+
+                // Update progress bar
+                if (data.progress) {
+                    progressBar.style.width = data.progress + '%';
+                }
+
+                // Update status
+                if (data.message) {
+                    agentStatus.textContent = data.message;
+
+                    // Add to log
+                    const logEntry = document.createElement('div');
+                    logEntry.className = 'agent-log-entry';
+                    logEntry.textContent = data.message;
+                    agentLog.appendChild(logEntry);
+                    agentLog.scrollTop = agentLog.scrollHeight;
+                }
+
+                // Update time estimate
+                if (data.estimated_time) {
+                    timeEstimate.textContent = `Estimated time: ${data.estimated_time}s`;
+                }
+
+                // Handle completion or error - SSE will close automatically
+                if (data.type === 'complete' || data.type === 'error' || data.type === 'timeout') {
+                    eventSource.close();
+                }
+            };
+
+            eventSource.onerror = function () {
+                console.log('SSE connection closed');
+                eventSource.close();
+            };
+        });
+    </script>
 </body>
 
 </html>
